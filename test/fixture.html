@@ -1,0 +1,67 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fixture Shop</title>
+<meta name="description" content="A fake shop page for testing">
+<meta property="og:title" content="Fixture Shop OG">
+<meta property="og:image" content="https://cdn.example.com/og.jpg">
+<link rel="canonical" href="https://fixture.example.com/shop">
+<script type="application/ld+json">
+{"@type":"Product","name":"Widget","offers":{"price":"29.00"}}
+</script>
+<script type="application/ld+json">{ this is broken json }</script>
+</head>
+<body>
+<h1>Fixture Shop</h1>
+<p>Welcome to the <strong>fixture</strong> shop with <em>items</em>.</p>
+<h2>Products</h2>
+<h3>Featured</h3>
+<h2>About</h2>
+
+<div class="product-grid">
+  <div class="product-card"><h4 class="card-title">Widget</h4><span class="price">$29</span><a href="/p/widget">Buy</a><img src="https://cdn.example.com/w.jpg" alt="Widget"></div>
+  <div class="product-card"><h4 class="card-title">Gadget</h4><span class="price">$39</span><a href="/p/gadget">Buy</a><img src="https://cdn.example.com/g.jpg" alt="Gadget"></div>
+  <div class="product-card"><h4 class="card-title">Doohickey</h4><span class="price">$49</span><a href="/p/doohickey">Buy</a><img src="https://cdn.example.com/d.jpg" alt="Doohickey"></div>
+</div>
+
+<ul><li>First item</li><li>Second item<ul><li>Nested</li></ul></li></ul>
+<blockquote>A quoted line.</blockquote>
+<pre><code class="language-js">const x = 1;</code></pre>
+
+<table>
+  <thead><tr><th>Name</th><th>Price</th><th>Stock</th></tr></thead>
+  <tbody>
+    <tr><td>Widget</td><td>$29</td><td>In Stock</td></tr>
+    <tr><td>Gadget</td><td>$39</td><td>Out</td></tr>
+  </tbody>
+</table>
+
+<a href="/about">About Us</a>
+<a href="https://other.com" rel="nofollow">Partner</a>
+<a href="#top">Back to top</a>
+<a href="mailto:hi@example.com">Mail</a>
+<a href="/about">About Us</a>
+
+<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="tracker">
+
+<form action="/search" method="get">
+  <input type="text" name="q" placeholder="Search...">
+  <input type="password" name="pw">
+  <select name="cat"><option>All</option></select>
+</form>
+
+<iframe src="https://www.youtube.com/embed/abc123" title="Demo video"></iframe>
+<video src="https://cdn.example.com/v.mp4" poster="https://cdn.example.com/p.jpg"></video>
+
+<a rel="next" href="/shop?page=2">Next</a>
+<button>Load more</button>
+
+<script src="../utils/dom-helpers.js"></script>
+<script src="../utils/pattern-matcher.js"></script>
+<script src="../libs/html-to-markdown.js"></script>
+<script src="../content/extractor.js"></script>
+<script src="../content/auto-scroll.js"></script>
+</body>
+</html>
+

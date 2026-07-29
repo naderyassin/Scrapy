@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Scrapy</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="header">
+      <span class="logo">🔍</span>
+      <h1>Scrapy</h1>
+      <button id="settings-btn" class="icon-btn" title="Settings">⚙</button>
+    </header>
+
+    <nav class="modes">
+      <button class="mode-btn is-active" data-mode="full-page">📄 Full Page</button>
+      <button class="mode-btn" data-mode="smart-select">🎯 Select</button>
+      <button class="mode-btn" data-mode="products">🛍 Products</button>
+      <button class="mode-btn" data-mode="batch">🗂 Batch</button>
+    </nav>
+
+    <section class="options" data-panel="full-page">
+      <h2 class="section-title">Options</h2>
+      <label><input type="checkbox" name="text" checked /> Text &amp; HTML</label>
+      <label><input type="checkbox" name="links" checked /> Links</label>
+      <label><input type="checkbox" name="images" checked /> Images</label>
+      <label><input type="checkbox" name="tables" checked /> Tables</label>
+      <label><input type="checkbox" name="metadata" checked /> Metadata</label>
+      <label><input type="checkbox" name="structuredData" /> Structured Data</label>
+      <label><input type="checkbox" name="forms" /> Forms</label>
+      <label><input type="checkbox" name="media" /> Videos &amp; Embeds</label>
+      <label><input type="checkbox" name="autoScroll" /> Auto-scroll first</label>
+      <label><input type="checkbox" name="followPagination" /> Follow pagination</label>
+    </section>
+
+    <section class="panel" data-panel="smart-select" hidden>
+      <p class="hint">
+        اضغط Extract، بعدين دوس على أي عنصر في الصفحة. هيتحدد كل العناصر الشبيهة
+        وتقدر توسّع أو تضيّق النطاق من الشريط اللي تحت. Escape يلغي.
+      </p>
+    </section>
+
+    <section class="panel" data-panel="products" hidden>
+      <h2 class="section-title">Product scrape</h2>
+      <label class="inline"><input type="checkbox" id="prod-detail" checked /> Open each product page (full gallery)</label>
+      <label class="inline"><input type="checkbox" id="prod-images" checked /> Download images into folders</label>
+      <label class="inline"><input type="checkbox" id="prod-scroll" checked /> Auto-scroll the listing first</label>
+      <label class="inline">
+        <span>Limit</span>
+        <input type="number" id="prod-limit" min="0" max="5000" value="0" />
+        <span class="muted">0 = all</span>
+      </label>
+      <p class="hint ltr">
+        Saves to <code>Downloads/scrape/&lt;site&gt;/&lt;category&gt;/&lt;product&gt;/</code>
+        — images plus a <code>product.json</code> per product.
+      </p>
+    </section>
+
+    <section class="panel" data-panel="batch" hidden>
+      <h2 class="section-title">URLs — one per line</h2>
+      <textarea id="batch-urls" rows="5" placeholder="https://example.com/page/1&#10;https://example.com/page/2"></textarea>
+      <label class="inline"><input type="checkbox" id="batch-robots" checked /> Respect robots.txt</label>
+    </section>
+
+    <button id="extract-btn" class="primary">🚀 Extract Current Page</button>
+
+    <div id="progress" class="progress" hidden>
+      <div class="progress-bar-container">
+        <div class="bar"><span id="progress-fill"></span></div>
+        <button id="pause-btn" class="icon-btn pause-btn" title="Pause">⏸</button>
+      </div>
+      <span id="progress-label"></span>
+    </div>
+
+    <section class="preview">
+      <div class="tabs">
+        <button class="tab is-active" data-format="json">JSON</button>
+        <button class="tab" data-format="markdown">Markdown</button>
+        <button class="tab" data-format="csv">CSV</button>
+        <button class="tab" data-format="raw">Raw</button>
+      </div>
+      <pre id="preview-output" class="preview-output">No data yet.</pre>
+    </section>
+
+    <section class="exports">
+      <button class="export-btn" data-format="json">⬇ JSON</button>
+      <button class="export-btn" data-format="csv">⬇ CSV</button>
+      <button class="export-btn" data-format="markdown">⬇ MD</button>
+      <button class="export-btn" data-format="html">⬇ HTML</button>
+      <button id="open-results" class="wide">📊 Open Results Table</button>
+      <button id="copy-btn" class="wide">📋 Copy to Clipboard</button>
+    </section>
+
+    <section class="history">
+      <h2 class="section-title">
+        History
+        <button id="clear-history" class="link-btn">clear</button>
+      </h2>
+      <ul id="history-list"></ul>
+    </section>
+
+    <script src="../utils/export.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

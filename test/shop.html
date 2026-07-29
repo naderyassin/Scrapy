@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sneaker Shop — Footwear</title>
+<meta property="og:image" content="https://cdn.shop.test/og.jpg">
+</head>
+<body>
+<nav class="breadcrumbs"><a href="/">Home</a> / <a href="/footwear">Footwear</a> / <span>Running</span></nav>
+
+<div class="grid">
+  <div class="product-tile">
+    <a href="/products/brooks-adrenaline"><img src="https://cdn.shop.test/img/brooks_300x300.jpg?width=300" srcset="https://cdn.shop.test/img/brooks_300x300.jpg 300w, https://cdn.shop.test/img/brooks_1200x1200.jpg 1200w" alt="Brooks Adrenaline"></a>
+    <h3 class="tile-title">BROOKS ADRENALINE GTS 10</h3>
+    <p class="colorway">Quiet Grey/Black</p>
+    <span class="price">$170.00</span>
+  </div>
+  <div class="product-tile">
+    <a href="/products/asics-gel-nyc"><img data-src="https://cdn.shop.test/img/asics-600x600.jpg" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Asics Gel NYC"></a>
+    <h3 class="tile-title">ASICS GEL-NYC 2.0</h3>
+    <p class="colorway">Cream/Dusty Fern</p>
+    <span class="price">$155.00</span>
+  </div>
+  <div class="product-tile">
+    <a href="/products/adidas-megaride"><img src="https://cdn.shop.test/img/adidas.jpg" alt="Adidas Megaride"></a>
+    <h3 class="tile-title">ADIDAS MEGARIDE AG</h3>
+    <p class="colorway">Core Black/Cream White</p>
+    <span class="price">$190.00</span>
+  </div>
+</div>
+
+<aside class="promo">
+  <a href="/sale"><img src="https://cdn.shop.test/img/logo.png" alt="logo" width="40" height="40"></a>
+  <p>Sale $10 off</p>
+</aside>
+
+<div class="pagination"><a href="?page=1">1</a><a href="?page=2">2</a><a rel="next" href="?page=2">Next</a></div>
+
+<script src="../utils/dom-helpers.js"></script>
+<script src="../content/product-extractor.js"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "name": "ultimate-web-scraper-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local MCP server that drives the Ultimate Web Scraper Chrome extension.",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "license": "ISC",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.30.0",
+    "ws": "^8.21.1"
+  }
+}

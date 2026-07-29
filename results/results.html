@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Ultimate Web Scraper — Results</title>
+    <link rel="stylesheet" href="results.css" />
+  </head>
+  <body>
+    <header>
+      <div class="title">
+        <h1 id="heading">Results</h1>
+        <p class="sub" id="source">—</p>
+      </div>
+      <div class="actions">
+        <input type="search" id="search" placeholder="Filter rows…" />
+        <button id="thumbs-toggle" class="ghost" title="Toggle image column">🖼</button>
+        <div class="menu-wrap">
+          <button id="export-btn" class="primary">⬇ Export</button>
+          <div class="menu" id="export-menu" hidden>
+            <button data-format="csv"><b>CSV</b><span>Universal format</span></button>
+            <button data-format="json"><b>JSON</b><span>Developer format</span></button>
+            <button data-format="markdown"><b>Markdown</b><span>Docs &amp; notes</span></button>
+            <button data-format="html"><b>HTML report</b><span>Styled, standalone</span></button>
+            <button data-format="shopify"><b>Shopify CSV</b><span>Product-import format</span></button>
+            <button data-format="clipboard"><b>Copy to clipboard</b><span>Current format</span></button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <section class="stats" id="stats"></section>
+
+    <div class="table-wrap">
+      <table id="table">
+        <thead id="thead"></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+      <p class="empty" id="empty" hidden>Nothing to show yet — run an extraction from the popup.</p>
+    </div>
+
+    <footer>
+      <span id="count">0 rows</span>
+      <div class="pager">
+        <button id="prev">‹</button>
+        <span id="page-label">1</span>
+        <button id="next">›</button>
+      </div>
+    </footer>
+
+    <script src="../utils/export.js"></script>
+    <script src="results.js"></script>
+  </body>
+</html>

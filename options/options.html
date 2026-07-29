@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Ultimate Web Scraper — Settings</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <main>
+      <h1>🔍 Ultimate Web Scraper</h1>
+      <p class="sub">Settings</p>
+
+      <section>
+        <h2>Default extraction options</h2>
+        <div class="grid" id="option-grid">
+          <label><input type="checkbox" name="text" /> Text &amp; HTML</label>
+          <label><input type="checkbox" name="links" /> Links</label>
+          <label><input type="checkbox" name="images" /> Images</label>
+          <label><input type="checkbox" name="tables" /> Tables</label>
+          <label><input type="checkbox" name="metadata" /> Metadata</label>
+          <label><input type="checkbox" name="structuredData" /> Structured Data</label>
+          <label><input type="checkbox" name="forms" /> Forms</label>
+          <label><input type="checkbox" name="media" /> Videos &amp; Embeds</label>
+          <label><input type="checkbox" name="autoScroll" /> Auto-scroll first</label>
+        </div>
+        <p class="note">These are what the keyboard shortcut and the right-click menu use.</p>
+      </section>
+
+      <section>
+        <h2>Export</h2>
+        <label class="row">
+          Default format
+          <select id="exportFormat">
+            <option value="json">JSON</option>
+            <option value="csv">CSV</option>
+            <option value="markdown">Markdown</option>
+            <option value="html">HTML report</option>
+          </select>
+        </label>
+      </section>
+
+      <section>
+        <h2>Crawling</h2>
+        <label class="row">
+          Auto-scroll wait per step (ms)
+          <input type="number" id="autoScrollWaitMs" min="200" max="10000" step="100" />
+        </label>
+        <label class="row">
+          Delay between pages in batch (ms)
+          <input type="number" id="batchDelayMs" min="0" max="20000" step="100" />
+        </label>
+        <label class="row">
+          <span>Respect robots.txt in batch mode</span>
+          <input type="checkbox" id="respectRobots" />
+        </label>
+        <p class="note">
+          Slower delays are gentler on the sites you extract from. Turning off the
+          robots.txt check makes batch mode fetch pages the site asked crawlers to skip.
+        </p>
+      </section>
+
+      <section>
+        <h2>Claude / MCP connection</h2>
+        <label class="row">
+          <span>Connect to local MCP server</span>
+          <input type="checkbox" id="mcpEnabled" />
+        </label>
+        <label class="row">
+          Port
+          <input type="number" id="mcpPort" min="1024" max="65535" />
+        </label>
+        <p class="note">
+          Status: <b id="mcp-status">—</b>
+        </p>
+        <p class="note">
+          Lets Claude drive this extension through a server running on your own
+          machine, so scraping uses your browser and your logged-in sessions.
+          Start it with <code>node mcp/server.js</code>, or point Claude Desktop
+          at it — see <code>mcp/README.md</code>. The socket is bound to
+          127.0.0.1, so only programs on this computer can reach it. While this
+          is on, any such program can ask the extension to open pages and
+          extract from them, so leave it off when you are not using it.
+        </p>
+      </section>
+
+      <section>
+        <h2>Keyboard shortcut</h2>
+        <p class="note">
+          Default is <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd>. Change it at
+          <a href="#" id="shortcuts-link">chrome://extensions/shortcuts</a>.
+        </p>
+      </section>
+
+      <section>
+        <h2>Data</h2>
+        <p class="note" id="storage-usage">—</p>
+        <button id="clear-history" class="danger">Clear extraction history</button>
+      </section>
+
+      <footer>
+        <button id="save" class="primary">Save</button>
+        <span id="saved" class="saved" hidden>✅ Saved</span>
+      </footer>
+    </main>
+    <script src="options.js"></script>
+  </body>
+</html>

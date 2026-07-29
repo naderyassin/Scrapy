@@ -1,0 +1,137 @@
+:root {
+  --bg: #0e1116;
+  --bg-elev: #161b22;
+  --border: #262c36;
+  --fg: #e6edf3;
+  --fg-dim: #8b949e;
+  --accent: #22d3ee;
+  --danger: #f87171;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 40px 20px;
+  background: var(--bg);
+  color: var(--fg);
+  font: 14px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+main {
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+h1 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.sub {
+  margin: 2px 0 28px;
+  color: var(--fg-dim);
+  font-size: 13px;
+}
+
+section {
+  margin-bottom: 20px;
+  padding: 18px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+h2 {
+  margin: 0 0 14px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--accent);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 16px;
+}
+
+label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+label.row {
+  justify-content: space-between;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+label.row:last-of-type { border-bottom: 0; }
+
+input[type="checkbox"] { accent-color: var(--accent); }
+
+input[type="number"],
+select {
+  width: 130px;
+  padding: 5px 8px;
+  background: #0b0e13;
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  font: inherit;
+  font-size: 13px;
+}
+
+.note {
+  margin: 12px 0 0;
+  font-size: 12px;
+  color: var(--fg-dim);
+}
+
+.note a { color: var(--accent); }
+
+kbd {
+  padding: 1px 5px;
+  background: #0b0e13;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  font: 11px ui-monospace, monospace;
+}
+
+button {
+  padding: 8px 16px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-elev);
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+button.primary {
+  background: var(--accent);
+  color: #05252b;
+  border-color: transparent;
+  font-weight: 600;
+}
+
+button.danger {
+  color: var(--danger);
+  border-color: #40272a;
+}
+
+footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.saved {
+  font-size: 13px;
+  color: var(--accent);
+}

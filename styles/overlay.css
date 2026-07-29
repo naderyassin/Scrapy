@@ -1,0 +1,74 @@
+/* Injected into the page for smart select. Everything is namespaced under
+   .uws- and mounted inside a shadow root so page styles can't reach it. */
+
+.uws-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  pointer-events: none;
+}
+
+.uws-box {
+  position: absolute;
+  border: 2px solid #22d3ee;
+  background: rgba(34, 211, 238, 0.12);
+  border-radius: 3px;
+  transition: all 60ms linear;
+}
+
+.uws-box--match {
+  border-color: #a3e635;
+  background: rgba(163, 230, 53, 0.14);
+  transition: none;
+}
+
+.uws-tooltip {
+  position: absolute;
+  max-width: 320px;
+  padding: 4px 8px;
+  background: #0e1116;
+  color: #e6edf3;
+  border: 1px solid #262c36;
+  border-radius: 4px;
+  font: 11px/1.4 ui-monospace, Menlo, Consolas, monospace;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.uws-hud {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: #0e1116;
+  color: #e6edf3;
+  border: 1px solid #262c36;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  font: 12px/1 system-ui, sans-serif;
+  pointer-events: auto;
+}
+
+.uws-hud button {
+  padding: 5px 10px;
+  background: #161b22;
+  color: #e6edf3;
+  border: 1px solid #262c36;
+  border-radius: 5px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.uws-hud button.uws-primary {
+  background: #22d3ee;
+  color: #05252b;
+  border-color: transparent;
+  font-weight: 600;
+}
+
+.uws-hud .uws-count { color: #a3e635; }
