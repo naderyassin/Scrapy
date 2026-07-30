@@ -16,107 +16,256 @@ const PRODUCT_SCRIPTS = [
   'content/product-extractor.js',
 ];
 
-async function scrapeProducts({ options = {}, limit = 0 } = {}) {
+async function scrapeProducts({ options = {}, limit = 0, selectedCategories = [] } = {}) {
   const settings = await getSettings();
   const tab = await getActiveTab();
 
-  await inject(tab.id, [...PRODUCT_SCRIPTS, 'content/auto-scroll.js']);
-  if (options.autoScroll !== false) {
-    await run(tab.id, (waitMs) => window.__uws.autoScroll.autoScrollToBottom({ waitMs }), [settings.autoScrollWaitMs]);
+  // 1. Gather listing cards across all pages for selected categories
+  let listingCards = [];
+  const maxPages = 50;
+
+  const categoryTargets = selectedCategories.length > 0
+    ? selectedCategories
+    : [{ name: 'All Products', url: tab.url }];
+
+  for (const catTarget of categoryTargets) {
+    if (typeof isScrapeCancelled !== 'undefined' && isScrapeCancelled) break;
+    
+    let currentUrl = catTarget.url || tab.url;
+    let pageNum = 1;
+    const visitedPages = new Set();
+
+    while (currentUrl && !visitedPages.has(currentUrl) && pageNum <= maxPages) {
+      if (typeof isScrapeCancelled !== 'undefined' && isScrapeCancelled) break;
+      visitedPages.add(currentUrl);
+
+      if (currentUrl !== tab.url) {
+        await chrome.tabs.update(tab.id, { url: currentUrl });
+        await waitForTabLoad(tab.id);
+      }
+
+      await inject(tab.id, [...PRODUCT_SCRIPTS, 'content/auto-scroll.js']);
+      if (options.autoScroll !== false) {
+        await run(tab.id, (waitMs) => window.__uws.autoScroll.autoScrollToBottom({ waitMs }), [settings.autoScrollWaitMs]);
+      }
+
+      const listing = await run(tab.id, () => window.__uws.products.scrapeListing());
+      if (listing?.products?.length) {
+        listing.products.forEach((p) => {
+          if (!p.category || p.category === 'Uncategorized') p.category = catTarget.name;
+        });
+        listingCards.push(...listing.products);
+      }
+
+      // Check for next pagination page link
+      const nextPageUrl = await run(tab.id, () => window.__uws.autoScroll.findNextPageUrl());
+      if (!nextPageUrl || visitedPages.has(nextPageUrl)) break;
+      currentUrl = nextPageUrl;
+      pageNum += 1;
+    }
   }
 
-  const listing = await run(tab.id, () => window.__uws.products.scrapeListing());
-  if (!listing?.products.length) {
-    throw new Error('No products found on this page — try Smart Select instead');
+  // Deduplicate cards by URL
+  const uniqueCardsMap = new Map();
+  listingCards.forEach((c) => { if (c.url && !uniqueCardsMap.has(c.url)) uniqueCardsMap.set(c.url, c); });
+  listingCards = [...uniqueCardsMap.values()];
+
+  if (!listingCards.length) {
+    throw new Error('No products found matching the selected categories across the pages.');
   }
 
-  const queue = limit > 0 ? listing.products.slice(0, limit) : listing.products;
-  const site = safeHostname(listing.url);
-  const root = `scrape/${site}`;
+  const queue = limit > 0 ? listingCards.slice(0, limit) : listingCards;
+  const root = `Export`;
   const results = [];
   const errors = [];
   const usedFolders = new Set();
 
-  for (const [index, card] of queue.entries()) {
-    while (typeof isScrapePaused !== 'undefined' && isScrapePaused) {
-      await wait(500);
-    }
+  // ---------------- Phase 1: Rapid Detail & Metadata Extraction ----------------
+  // Workers pull from a shared cursor so 3 detail tabs run at once. uniqueFolder
+  // stays correct because it's synchronous — no await splits its check-and-add.
+  const DETAIL_CONCURRENCY = Math.max(1, Math.min(10, Math.floor(options.concurrency) || 3));
+  let cursor = 0;
+  let completed = 0;
 
-    await progress({ done: index, total: queue.length, url: card.url, label: card.name });
+  async function detailWorker() {
+    while (true) {
+      if (isScrapeCancelled) return;
+      while (isScrapePaused) {
+        if (isScrapeCancelled) return;
+        await wait(500);
+      }
+      const index = cursor++;
+      if (index >= queue.length) return;
+      const card = queue[index];
+      const productCategory = card.category || 'Uncategorized';
 
-    try {
-      const detail = options.followDetail === false
-        ? { ...card, images: [card.thumbnail].filter(Boolean) }
-        : await fetchDetail(card, settings);
-
-      const product = { ...card, ...detail, listingUrl: listing.url };
-      
-      const categoryFolder = safeSegment(product.category) || 'Uncategorized';
-      product.folder = `${root}/${categoryFolder}`;
-      const productBaseName = uniqueFolder({ category: '', name: product.name }, usedFolders);
-
-      if (options.downloadImages !== false) {
-        const outcome = await downloadImages(product, productBaseName);
-        product.savedImages = outcome.saved;
-        product.failedImages = outcome.failed;
+      if (card.url) {
+        run(tab.id, (u) => {
+          if (window.__uws?.products?.highlightProductCard) {
+            window.__uws.products.highlightProductCard(u);
+          }
+        }, [card.url]).catch(() => {});
       }
 
-      await saveJson(`${product.folder}/${productBaseName}.json`, product);
-      results.push(product);
+      try {
+        const detail = options.followDetail === false
+          ? { ...card, images: [card.thumbnail].filter(Boolean) }
+          : await fetchDetail(card, settings);
 
-      // Inject visual effect in the current tab
-      if (product.thumbnail || product.images?.[0]) {
-        const imgToShow = product.thumbnail || product.images[0];
-        const imgUrl = typeof imgToShow === 'string' ? imgToShow : imgToShow.url;
-        if (imgUrl) {
-          run(tab.id, (url) => {
-            if (window.__uws && window.__uws.products && window.__uws.products.showScrapedImageEffect) {
-              window.__uws.products.showScrapedImageEffect(url);
-            }
-          }, [imgUrl]).catch(() => {});
+        const product = { ...card, ...detail, category: productCategory, listingUrl: tab.url };
+
+        const categorySegment = safeSegment(product.category);
+        const productSegment = uniqueFolder({ category: '', name: product.name }, usedFolders);
+        product.folder = `${root}/${categorySegment}/${productSegment}`;
+
+        // Per-product record. The tabular view lives in the master CSV at root.
+        if (options.saveJson !== false) {
+          await saveJson(`${product.folder}/product.json`, product);
         }
+
+        results.push(product);
+
+        if (product.thumbnail || product.images?.[0]) {
+          const imgToShow = product.thumbnail || product.images[0];
+          const imgUrl = typeof imgToShow === 'string' ? imgToShow : imgToShow.url;
+          if (imgUrl) {
+            run(tab.id, (url) => {
+              if (window.__uws?.products?.showScrapedImageEffect) {
+                window.__uws.products.showScrapedImageEffect(url);
+              }
+            }, [imgUrl]).catch(() => {});
+          }
+        }
+      } catch (error) {
+        errors.push({ url: card.url, name: card.name, error: error.message, time: new Date().toLocaleTimeString() });
       }
 
-    } catch (error) {
-      errors.push({ url: card.url, name: card.name, error: error.message });
-    }
+      completed += 1;
+      await progress({
+        done: completed,
+        total: queue.length,
+        remaining: queue.length - completed,
+        url: card.url,
+        label: card.name,
+        currentProduct: card.name,
+        currentCategory: productCategory,
+        errors,
+      });
 
-    await wait(settings.batchDelayMs);
+      // Politeness delay — per worker, so the site sees ~DETAIL_CONCURRENCY× the rate.
+      await wait(settings.batchDelayMs);
+    }
+  }
+
+  await Promise.all(
+    Array.from({ length: Math.min(DETAIL_CONCURRENCY, queue.length) }, detailWorker)
+  );
+
+  // Clear visual highlights
+  run(tab.id, () => {
+    if (window.__uws?.products?.clearProductHighlight) {
+      window.__uws.products.clearProductHighlight();
+    }
+  }).catch(() => {});
+
+  // ---------------- Phase 2: Fast Deferred Batch Image Downloading (Optional) ----------------
+  if (options.downloadImages === true && results.length > 0) {
+    const totalImages = results.reduce((sum, p) => sum + (p.images?.length || 0), 0);
+    let downloadedSoFar = 0;
+
+    for (const product of results) {
+      if (typeof isScrapeCancelled !== 'undefined' && isScrapeCancelled) break;
+
+      let saved = 0;
+      const failed = [];
+      const imagesList = product.images || [];
+
+      for (const [imgIdx, imgItem] of imagesList.entries()) {
+        const rawUrl = typeof imgItem === 'string' ? imgItem : imgItem.url || imgItem.original;
+        if (!rawUrl) continue;
+
+        const ext = imageExtension(rawUrl);
+        const filename = `${product.folder}/image${imgIdx + 1}.${ext}`;
+
+        try {
+          await download(rawUrl, filename);
+          saved += 1;
+        } catch (error) {
+          failed.push({ url: rawUrl, error: error.message });
+        }
+
+        downloadedSoFar += 1;
+        await progress({
+          done: results.length,
+          total: queue.length,
+          remaining: 0,
+          currentProduct: `Image ${downloadedSoFar}/${totalImages}`,
+          currentCategory: product.name,
+          errors: errors,
+        });
+      }
+
+      product.savedImages = saved;
+      product.failedImages = failed;
+      if (options.saveJson !== false) {
+        await saveJson(`${product.folder}/product.json`, product);
+      }
+    }
   }
 
   const summary = {
-    url: listing.url,
+    url: tab.url,
     extractedAt: new Date().toISOString(),
     mode: 'products',
     folder: root,
     products: results,
     errors,
-    // `rows` is what the CSV exporter reads.
     rows: results.map((p) => ({
       name: p.name,
+      category: p.category,
       price: p.price,
       currency: p.currency,
       sku: p.sku,
       brand: p.brand,
-      category: p.category,
       url: p.url,
+      image_urls: Array.isArray(p.images)
+        ? p.images.map((i) => (typeof i === 'string' ? i : i.url || i.original)).join(' | ')
+        : (p.thumbnail || ''),
+      description: p.description,
       folder: p.folder,
-      images: p.savedImages ?? p.images?.length ?? 0,
+      images_count: Array.isArray(p.images) ? p.images.length : (p.thumbnail ? 1 : 0),
     })),
     stats: {
-      found: listing.products.length,
+      found: listingCards.length,
       scraped: results.length,
       failed: errors.length,
       images: results.reduce((sum, p) => sum + (p.savedImages ?? 0), 0),
     },
   };
 
-  await saveJson(`${root}/index.json`, summary);
-  await saveText(`${root}/products.csv`, formatOutput(summary, 'csv'), 'text/csv');
-  await progress({ done: queue.length, total: queue.length, finished: true });
+  // Save Master CSV and Index JSON based on options
+  if (results.length > 0) {
+    if (options.saveCsv !== false) {
+      await saveText(`${root}/master_products.csv`, formatOutput(summary, 'csv'), 'text/csv');
+    }
+    if (options.saveJson !== false) {
+      await saveJson(`${root}/index.json`, summary);
+    }
+  }
+
+  await progress({
+    done: results.length,
+    total: queue.length,
+    remaining: 0,
+    finished: true,
+    currentProduct: 'Completed',
+    currentCategory: '-',
+    errors: errors,
+  });
+
   await notify(
     'Product scrape finished',
-    `${summary.stats.scraped} products, ${summary.stats.images} images → Downloads/${root}`
+    `${summary.stats.scraped} products saved to Downloads/${root}`
   );
 
   return summary;
@@ -141,7 +290,7 @@ async function fetchDetail(card, settings) {
 
 // ---------------------------------------------------------------- downloads
 
-async function downloadImages(product, baseName) {
+async function downloadImages(product, productFolder) {
   let saved = 0;
   const failed = [];
 
@@ -153,7 +302,8 @@ async function downloadImages(product, baseName) {
       continue;
     }
 
-    const filename = `${product.folder}/${String(index + 1).padStart(2, '0')}-${imageName(url, baseName)}`;
+    const ext = imageExtension(url);
+    const filename = `${productFolder}/image${index + 1}.${ext}`;
     try {
       await download(url, filename);
       saved += 1;
@@ -162,6 +312,16 @@ async function downloadImages(product, baseName) {
     }
   }
   return { saved, failed };
+}
+
+function imageExtension(url) {
+  try {
+    const { pathname } = new URL(url);
+    const match = pathname.match(/\.(jpe?g|png|webp|avif|gif)$/i);
+    return match ? match[1].toLowerCase() : 'jpg';
+  } catch {
+    return 'jpg';
+  }
 }
 
 // The upgraded URL is a guess about the CDN's naming; confirm it resolves

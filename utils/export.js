@@ -5,6 +5,7 @@ function formatOutput(data, format) {
   if (!data) return '';
   switch (format) {
     case 'csv': return toCsv(data);
+    case 'googlesheets': return toGoogleSheets(data);
     case 'markdown': return toMarkdown(data);
     case 'html': return toHtmlReport(data);
     case 'raw': return data.content?.text ?? JSON.stringify(data, null, 2);
@@ -76,6 +77,22 @@ function csvCell(value) {
   // A leading =, +, - or @ turns a cell into a formula in Excel — neutralise it.
   const safe = /^[=+\-@]/.test(str) ? `'${str}` : str;
   return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+}
+
+function toGoogleSheets(data) {
+  const rows = tabularRows(data);
+  if (!rows.length) return '';
+
+  const objects = rows.map((row) => (Array.isArray(row)
+    ? Object.fromEntries(row.map((cell, i) => [`col${i + 1}`, cell]))
+    : flatten(row)));
+
+  const headers = [...new Set(objects.flatMap(Object.keys))];
+  const lines = [headers.join('\t')];
+  for (const obj of objects) {
+    lines.push(headers.map((h) => String(obj[h] ?? '').replace(/\t|\r?\n/g, ' ')).join('\t'));
+  }
+  return lines.join('\n');
 }
 
 // ---------------------------------------------------------------- Markdown

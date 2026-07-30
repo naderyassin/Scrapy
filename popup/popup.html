@@ -13,10 +13,38 @@
     </header>
 
     <nav class="modes">
-      <button class="mode-btn is-active" data-mode="full-page">📄 Full Page</button>
-      <button class="mode-btn" data-mode="smart-select">🎯 Select</button>
-      <button class="mode-btn" data-mode="products">🛍 Products</button>
-      <button class="mode-btn" data-mode="batch">🗂 Batch</button>
+      <button class="mode-btn is-active" data-mode="full-page" style="--theme-color: #fbbf24">
+        <div class="mode-icon">📄</div>
+        <div class="mode-text">
+          <div class="mode-title">Full Page</div>
+          <div class="mode-desc">Extract text, HTML, and media</div>
+          <div class="mode-line"></div>
+        </div>
+      </button>
+      <button class="mode-btn" data-mode="smart-select" style="--theme-color: #60a5fa">
+        <div class="mode-icon">🎯</div>
+        <div class="mode-text">
+          <div class="mode-title">Smart Selector</div>
+          <div class="mode-desc">Visually select similar elements</div>
+          <div class="mode-line"></div>
+        </div>
+      </button>
+      <button class="mode-btn" data-mode="products" style="--theme-color: #c084fc">
+        <div class="mode-icon">🛍</div>
+        <div class="mode-text">
+          <div class="mode-title">Product Extractor</div>
+          <div class="mode-desc">Scrape e-commerce listings</div>
+          <div class="mode-line"></div>
+        </div>
+      </button>
+      <button class="mode-btn" data-mode="batch" style="--theme-color: #4ade80">
+        <div class="mode-icon">🗂</div>
+        <div class="mode-text">
+          <div class="mode-title">Batch Extractor</div>
+          <div class="mode-desc">Process multiple URLs in bulk</div>
+          <div class="mode-line"></div>
+        </div>
+      </button>
     </nav>
 
     <section class="options" data-panel="full-page">
@@ -41,18 +69,35 @@
     </section>
 
     <section class="panel" data-panel="products" hidden>
-      <h2 class="section-title">Product scrape</h2>
-      <label class="inline"><input type="checkbox" id="prod-detail" checked /> Open each product page (full gallery)</label>
-      <label class="inline"><input type="checkbox" id="prod-images" checked /> Download images into folders</label>
-      <label class="inline"><input type="checkbox" id="prod-scroll" checked /> Auto-scroll the listing first</label>
+      <h2 class="section-title">Product & Category Scrape</h2>
+      
+      <button id="detect-cat-btn" class="secondary-btn">🔍 Detect Categories on Page</button>
+      
+      <div id="category-selection" class="category-selection" hidden>
+        <div class="cat-header">
+          <label class="inline"><input type="checkbox" id="cat-select-all" checked /> Select All Categories</label>
+          <span id="cat-count-badge" class="badge">0 found</span>
+        </div>
+        <div id="category-list" class="category-list"></div>
+      </div>
+
+      <label class="inline"><input type="checkbox" id="prod-detail" checked /> Open each product page (full detail + gallery)</label>
+      <label class="inline"><input type="checkbox" id="prod-csv" checked /> Save master CSV (master_products.csv)</label>
+      <label class="inline"><input type="checkbox" id="prod-json" /> Save JSON files (product.json)</label>
+      <label class="inline"><input type="checkbox" id="prod-images" /> Download images into folders</label>
+      <label class="inline"><input type="checkbox" id="prod-scroll" checked /> Auto-scroll listing first</label>
       <label class="inline">
         <span>Limit</span>
         <input type="number" id="prod-limit" min="0" max="5000" value="0" />
         <span class="muted">0 = all</span>
       </label>
+      <label class="inline">
+        <span>Parallel tabs</span>
+        <input type="number" id="prod-concurrency" min="1" max="10" value="3" />
+        <span class="muted">higher = faster, riskier</span>
+      </label>
       <p class="hint ltr">
-        Saves to <code>Downloads/scrape/&lt;site&gt;/&lt;category&gt;/&lt;product&gt;/</code>
-        — images plus a <code>product.json</code> per product.
+        Saves to <code>Downloads/Export/&lt;Category&gt;/&lt;Product Name&gt;/</code> plus <code>master_products.csv</code>
       </p>
     </section>
 
@@ -64,12 +109,41 @@
 
     <button id="extract-btn" class="primary">🚀 Extract Current Page</button>
 
-    <div id="progress" class="progress" hidden>
+    <div id="progress" class="progress-panel" hidden>
       <div class="progress-bar-container">
         <div class="bar"><span id="progress-fill"></span></div>
-        <button id="pause-btn" class="icon-btn pause-btn" title="Pause">⏸</button>
+        <span id="progress-pct" class="progress-pct">0%</span>
       </div>
-      <span id="progress-label"></span>
+      
+      <div class="live-status-grid">
+        <div class="status-card">
+          <span class="status-label">Product</span>
+          <span id="current-product-name" class="status-val">—</span>
+        </div>
+        <div class="status-card">
+          <span class="status-label">Category</span>
+          <span id="current-category-name" class="status-val">—</span>
+        </div>
+        <div class="status-card highlight-green">
+          <span class="status-label">Extracted</span>
+          <span id="extracted-count" class="status-val">0</span>
+        </div>
+        <div class="status-card highlight-amber">
+          <span class="status-label">Remaining</span>
+          <span id="remaining-count" class="status-val">0</span>
+        </div>
+      </div>
+
+      <div class="progress-controls">
+        <button id="pause-btn" class="ctrl-btn pause" title="Pause">⏸ Pause</button>
+        <button id="resume-btn" class="ctrl-btn resume" title="Resume" hidden>▶ Resume</button>
+        <button id="cancel-btn" class="ctrl-btn cancel" title="Cancel Extraction">🛑 Cancel</button>
+      </div>
+
+      <details id="error-log-box" class="error-log-box">
+        <summary>Error Log (<span id="error-count">0</span>)</summary>
+        <ul id="error-log-list" class="error-log-list"></ul>
+      </details>
     </div>
 
     <section class="preview">
@@ -87,6 +161,7 @@
       <button class="export-btn" data-format="csv">⬇ CSV</button>
       <button class="export-btn" data-format="markdown">⬇ MD</button>
       <button class="export-btn" data-format="html">⬇ HTML</button>
+      <button id="sheets-btn" class="export-btn sheets-btn">📊 Google Sheets</button>
       <button id="open-results" class="wide">📊 Open Results Table</button>
       <button id="copy-btn" class="wide">📋 Copy to Clipboard</button>
     </section>

@@ -10,6 +10,21 @@ const HISTORY_LIMIT = 50;
 const BATCH_DELAY_MS = 1200;
 
 let isScrapePaused = false;
+let isScrapeCancelled = false;
+
+// MV3 suspends the worker after ~30s idle. While a long job runs, the popup may
+// close (taking its keepalive message port with it), so ping a chrome API under
+// that window to hold the worker open until the job finishes.
+// ponytail: getPlatformInfo poll, replace if Chrome ships a supported long-task API.
+let keepAliveTimer = null;
+function startKeepAlive() {
+  if (keepAliveTimer) return;
+  keepAliveTimer = setInterval(() => chrome.runtime.getPlatformInfo(), 20000);
+}
+function stopKeepAlive() {
+  clearInterval(keepAliveTimer);
+  keepAliveTimer = null;
+}
 
 const SCRIPTS = {
   helpers: ['utils/dom-helpers.js'],
@@ -114,14 +129,33 @@ const handlers = {
   },
 
   async BATCH_EXTRACT({ urls, options }) {
-    return { data: await batchExtract(urls, options) };
+    startKeepAlive();
+    try {
+      return { data: await batchExtract(urls, options) };
+    } finally {
+      stopKeepAlive();
+    }
   },
 
   // Products: listing → detail pages → one folder per product on disk.
-  async PRODUCT_SCRAPE({ options, limit }) {
-    const data = await scrapeProducts({ options, limit });
-    await recordExtraction(data);
-    return { data };
+  async PRODUCT_SCRAPE({ options, limit, selectedCategories }) {
+    isScrapeCancelled = false;
+    isScrapePaused = false;
+    startKeepAlive();
+    try {
+      const data = await scrapeProducts({ options, limit, selectedCategories });
+      await recordExtraction(data);
+      return { data };
+    } finally {
+      stopKeepAlive();
+    }
+  },
+
+  async DETECT_CATEGORIES() {
+    const tab = await getActiveTab();
+    await inject(tab.id, PRODUCT_SCRIPTS);
+    const categories = await run(tab.id, () => window.__uws.products.detectCategories());
+    return { categories: categories || [] };
   },
 
   async OPEN_RESULTS() {
@@ -131,7 +165,12 @@ const handlers = {
 
   async FOLLOW_PAGINATION({ maxPages, options }) {
     const tab = await getActiveTab();
-    return { data: await followPagination(tab, maxPages ?? 5, options) };
+    startKeepAlive();
+    try {
+      return { data: await followPagination(tab, maxPages ?? 5, options) };
+    } finally {
+      stopKeepAlive();
+    }
   },
 
   async PAUSE_SCRAPE() {
@@ -144,8 +183,14 @@ const handlers = {
     return { ok: true };
   },
 
+  async CANCEL_SCRAPE() {
+    isScrapeCancelled = true;
+    isScrapePaused = false;
+    return { ok: true };
+  },
+
   async GET_PAUSE_STATE() {
-    return { isPaused: isScrapePaused };
+    return { isPaused: isScrapePaused, isCancelled: isScrapeCancelled };
   },
 };
 
@@ -493,3 +538,7 @@ function wait(ms) {
 // reconnects the bridge after Chrome suspends the worker.
 chrome.runtime.onStartup.addListener(connectBridge);
 connectBridge();
+
+if (chrome.sidePanel) {
+  chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
+}

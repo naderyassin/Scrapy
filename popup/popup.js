@@ -1,13 +1,8 @@
-// Popup controller — collects options, asks the service worker to run an
-// extraction, renders the preview, and triggers exports.
-//
-// The popup can be closed at any moment (smart select requires it), so the last
-// result always lives in chrome.storage — never only in this page.
-
 const state = {
   mode: 'full-page',
   previewFormat: 'json',
   result: null,
+  categories: [],
 };
 
 const els = {
@@ -19,26 +14,43 @@ const els = {
   batchRobots: document.getElementById('batch-robots'),
   progress: document.getElementById('progress'),
   progressFill: document.getElementById('progress-fill'),
-  progressLabel: document.getElementById('progress-label'),
+  progressPct: document.getElementById('progress-pct'),
+  currentProductName: document.getElementById('current-product-name'),
+  currentCategoryName: document.getElementById('current-category-name'),
+  extractedCount: document.getElementById('extracted-count'),
+  remainingCount: document.getElementById('remaining-count'),
   pauseBtn: document.getElementById('pause-btn'),
+  resumeBtn: document.getElementById('resume-btn'),
+  cancelBtn: document.getElementById('cancel-btn'),
+  errorCount: document.getElementById('error-count'),
+  errorLogList: document.getElementById('error-log-list'),
   tabs: document.querySelectorAll('.tab'),
   preview: document.getElementById('preview-output'),
   exportButtons: document.querySelectorAll('.export-btn'),
+  sheetsBtn: document.getElementById('sheets-btn'),
   copyBtn: document.getElementById('copy-btn'),
   historyList: document.getElementById('history-list'),
   clearHistory: document.getElementById('clear-history'),
   settingsBtn: document.getElementById('settings-btn'),
   openResults: document.getElementById('open-results'),
   prodDetail: document.getElementById('prod-detail'),
+  prodJson: document.getElementById('prod-json'),
+  prodCsv: document.getElementById('prod-csv'),
   prodImages: document.getElementById('prod-images'),
   prodScroll: document.getElementById('prod-scroll'),
   prodLimit: document.getElementById('prod-limit'),
+  prodConcurrency: document.getElementById('prod-concurrency'),
+  detectCatBtn: document.getElementById('detect-cat-btn'),
+  categorySelection: document.getElementById('category-selection'),
+  catSelectAll: document.getElementById('cat-select-all'),
+  catCountBadge: document.getElementById('cat-count-badge'),
+  categoryList: document.getElementById('category-list'),
 };
 
 const EXTRACT_LABELS = {
   'full-page': '🚀 Extract Current Page',
   'smart-select': '🎯 Pick an Element',
-  products: '🛍 Scrape All Products',
+  products: '🛍 Scrape Products',
   batch: '🗂 Extract All URLs',
 };
 
@@ -57,12 +69,6 @@ function setMode(mode) {
   els.modeButtons.forEach((b) => b.classList.toggle('is-active', b.dataset.mode === mode));
   els.panels.forEach((p) => { p.hidden = p.dataset.panel !== mode; });
   els.extractBtn.textContent = EXTRACT_LABELS[mode];
-  
-  if (mode === 'products') {
-    els.pauseBtn.hidden = false;
-  } else {
-    els.pauseBtn.hidden = true;
-  }
 }
 
 function renderPreview() {
@@ -101,6 +107,62 @@ function busy(isBusy, label) {
   els.extractBtn.textContent = isBusy ? (label ?? '⏳ Extracting…') : EXTRACT_LABELS[state.mode];
 }
 
+async function detectCategories() {
+  els.detectCatBtn.textContent = '⏳ Scanning page for categories...';
+  els.detectCatBtn.disabled = true;
+  try {
+    const res = await send('DETECT_CATEGORIES');
+    state.categories = res.categories || [];
+    renderCategories();
+  } catch (err) {
+    els.catCountBadge.textContent = 'Failed to detect';
+  } finally {
+    els.detectCatBtn.textContent = '🔍 Detect Categories on Page';
+    els.detectCatBtn.disabled = false;
+  }
+}
+
+function renderCategories() {
+  els.categorySelection.hidden = false;
+  els.catCountBadge.textContent = `${state.categories.length} found`;
+  els.categoryList.replaceChildren();
+
+  if (!state.categories.length) {
+    const p = document.createElement('p');
+    p.className = 'hint';
+    p.textContent = 'No explicit category links found on this page. Extraction will use the current page scope.';
+    els.categoryList.append(p);
+    return;
+  }
+
+  state.categories.forEach((cat, i) => {
+    const label = document.createElement('label');
+    label.className = 'cat-item';
+    
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.className = 'cat-cb';
+    cb.checked = true;
+    cb.dataset.index = i;
+    
+    const span = document.createElement('span');
+    span.textContent = cat.name;
+
+    label.append(cb, span);
+    els.categoryList.append(label);
+  });
+}
+
+function getSelectedCategories() {
+  const cbs = els.categoryList.querySelectorAll('.cat-cb:checked');
+  const selected = [];
+  cbs.forEach((cb) => {
+    const cat = state.categories[cb.dataset.index];
+    if (cat) selected.push(cat);
+  });
+  return selected;
+}
+
 async function extract() {
   busy(true);
   try {
@@ -109,12 +171,20 @@ async function extract() {
 
     if (state.mode === 'products') {
       els.progress.hidden = false;
+      els.pauseBtn.hidden = false;
+      els.resumeBtn.hidden = true;
+      const selectedCategories = getSelectedCategories();
+
       response = await send('PRODUCT_SCRAPE', {
         limit: Number(els.prodLimit.value) || 0,
+        selectedCategories,
         options: {
           followDetail: els.prodDetail.checked,
-          downloadImages: els.prodImages.checked,
+          saveJson: els.prodJson?.checked !== false,
+          saveCsv: els.prodCsv?.checked !== false,
+          downloadImages: els.prodImages?.checked === true,
           autoScroll: els.prodScroll.checked,
+          concurrency: Number(els.prodConcurrency.value) || 3,
         },
       });
     } else if (state.mode === 'batch') {
@@ -132,8 +202,6 @@ async function extract() {
 
     if (response?.error) throw new Error(response.error);
 
-    // Smart select hands control to the page; the popup closes and the result
-    // arrives through storage on the next open.
     if (response?.started) {
       window.close();
       return;
@@ -143,7 +211,6 @@ async function extract() {
     renderPreview();
     loadHistory();
 
-    // A catalog scrape produces far more than the 380px preview can show.
     if (state.mode === 'products') send('OPEN_RESULTS');
   } catch (error) {
     els.preview.textContent = `Error: ${error.message}`;
@@ -158,9 +225,22 @@ chrome.runtime.onMessage.addListener((message) => {
   const pct = message.total ? Math.round((message.done / message.total) * 100) : 0;
   els.progress.hidden = false;
   els.progressFill.style.width = `${pct}%`;
-  els.progressLabel.textContent = message.finished
-    ? 'Done'
-    : `${message.done}/${message.total} — ${new URL(message.url).hostname}`;
+  els.progressPct.textContent = `${pct}%`;
+
+  if (message.currentProduct) els.currentProductName.textContent = message.currentProduct;
+  if (message.currentCategory) els.currentCategoryName.textContent = message.currentCategory;
+  if (message.done !== undefined) els.extractedCount.textContent = message.done;
+  if (message.remaining !== undefined) els.remainingCount.textContent = message.remaining;
+
+  if (message.errors && message.errors.length) {
+    els.errorCount.textContent = message.errors.length;
+    els.errorLogList.replaceChildren();
+    message.errors.forEach((err) => {
+      const li = document.createElement('li');
+      li.textContent = `[${err.time || ''}] ${err.name || err.url}: ${err.error}`;
+      els.errorLogList.append(li);
+    });
+  }
 });
 
 async function loadHistory() {
@@ -180,13 +260,18 @@ async function restore() {
   renderPreview();
 }
 
-// Option changes persist so the keyboard shortcut and context menu use the same
-// set the user last picked in the popup.
 els.options.forEach((input) => {
   input.addEventListener('change', () => send('SAVE_SETTINGS', { settings: { options: readOptions() } }));
 });
 
 els.modeButtons.forEach((btn) => btn.addEventListener('click', () => setMode(btn.dataset.mode)));
+
+els.detectCatBtn?.addEventListener('click', detectCategories);
+
+els.catSelectAll?.addEventListener('change', (e) => {
+  const cbs = els.categoryList.querySelectorAll('.cat-cb');
+  cbs.forEach((cb) => { cb.checked = e.target.checked; });
+});
 
 els.tabs.forEach((tab) => {
   tab.addEventListener('click', () => {
@@ -203,11 +288,38 @@ els.exportButtons.forEach((btn) => {
   });
 });
 
+els.sheetsBtn?.addEventListener('click', async () => {
+  if (!state.result) return;
+  const tsv = formatOutput(state.result, 'googlesheets');
+  await navigator.clipboard.writeText(tsv);
+  send('DOWNLOAD', { format: 'csv', data: state.result });
+  els.sheetsBtn.textContent = '✅ Copied TSV & CSV';
+  setTimeout(() => { els.sheetsBtn.textContent = '📊 Google Sheets'; }, 1500);
+});
+
 els.copyBtn.addEventListener('click', async () => {
   if (!state.result) return;
   await navigator.clipboard.writeText(formatOutput(state.result, state.previewFormat));
   els.copyBtn.textContent = '✅ Copied';
   setTimeout(() => { els.copyBtn.textContent = '📋 Copy to Clipboard'; }, 1200);
+});
+
+els.pauseBtn?.addEventListener('click', () => {
+  els.pauseBtn.hidden = true;
+  els.resumeBtn.hidden = false;
+  send('PAUSE_SCRAPE');
+});
+
+els.resumeBtn?.addEventListener('click', () => {
+  els.resumeBtn.hidden = true;
+  els.pauseBtn.hidden = false;
+  send('RESUME_SCRAPE');
+});
+
+els.cancelBtn?.addEventListener('click', () => {
+  send('CANCEL_SCRAPE');
+  els.progress.hidden = true;
+  busy(false);
 });
 
 els.clearHistory.addEventListener('click', async () => {
@@ -218,23 +330,6 @@ els.clearHistory.addEventListener('click', async () => {
 els.openResults.addEventListener('click', () => send('OPEN_RESULTS'));
 els.settingsBtn.addEventListener('click', () => chrome.runtime.openOptionsPage());
 els.extractBtn.addEventListener('click', extract);
-
-let isPaused = false;
-els.pauseBtn.addEventListener('click', () => {
-  isPaused = !isPaused;
-  els.pauseBtn.textContent = isPaused ? '▶' : '⏸';
-  els.pauseBtn.title = isPaused ? 'Resume' : 'Pause';
-  send(isPaused ? 'PAUSE_SCRAPE' : 'RESUME_SCRAPE');
-});
-
-// Init pause state
-chrome.runtime.sendMessage({ type: 'GET_PAUSE_STATE' }).then((res) => {
-  if (res && res.isPaused !== undefined) {
-    isPaused = res.isPaused;
-    els.pauseBtn.textContent = isPaused ? '▶' : '⏸';
-    els.pauseBtn.title = isPaused ? 'Resume' : 'Pause';
-  }
-}).catch(() => {});
 
 restore();
 loadHistory();
