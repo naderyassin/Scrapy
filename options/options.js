@@ -1,7 +1,7 @@
 // Settings page. Reads and writes the same `settings` key the service worker
 // and popup use, so there is a single source of truth for defaults.
 
-const NUMBER_FIELDS = ['autoScrollWaitMs', 'batchDelayMs', 'mcpPort'];
+const NUMBER_FIELDS = ['concurrency', 'autoScrollWaitMs', 'batchDelayMs', 'mcpPort'];
 
 const els = {
   optionInputs: document.querySelectorAll('#option-grid input'),

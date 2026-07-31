@@ -1,0 +1,54 @@
+:root {
+  /* surface */
+  --bg-0:        #0a0d13;
+  --bg-1:        #10151d;
+  --bg-2:        #161c26;
+  --bg-inset:    #070a0f;
+  --border:      #1d242f;
+  --border-lift: #2a3444;
+
+  /* text */
+  --fg:          #e8edf4;
+  --fg-muted:    #8b97a8;
+  --fg-faint:    #5b6674;
+
+  /* accent */
+  --accent:      #f5b301;
+  --accent-ink:  #1a1200;
+  --accent-wash: rgba(245, 179, 1, 0.10);
+
+  /* tool identity — icon tile + title only, never buttons */
+  --tool-page:    #3b82f6;
+  --tool-product: #22c55e;
+  --tool-list:    #f5b301;
+
+  /* state */
+  --ok:    #22c55e;
+  --warn:  #f59e0b;
+  --err:   #ef4444;
+
+  /* space — 4px base */
+  --s-1: 4px;  --s-2: 8px;  --s-3: 12px; --s-4: 16px;
+  --s-5: 20px; --s-6: 24px; --s-8: 32px; --s-10: 40px;
+
+  /* radius */
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+
+  /* type */
+  --font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Consolas, monospace;
+
+  /* motion */
+  --ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --dur:  180ms;
+
+  /* elevation */
+  --shadow-1: 0 1px 2px rgba(4, 7, 12, 0.4);
+  --shadow-2: 0 8px 24px -8px rgba(4, 7, 12, 0.8);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur: 0ms; }
+}

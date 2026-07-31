@@ -285,7 +285,7 @@ function downloadText(body, filename, mime) {
 
 function flash(text) {
   const original = els.exportBtn.textContent;
-  els.exportBtn.textContent = `✅ ${text}`;
+  els.exportBtn.textContent = text;
   setTimeout(() => { els.exportBtn.textContent = original; }, 1200);
 }
 

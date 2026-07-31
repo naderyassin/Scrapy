@@ -46,6 +46,7 @@ const DEFAULT_SETTINGS = {
   exportFormat: 'json',
   autoScrollWaitMs: 1500,
   batchDelayMs: BATCH_DELAY_MS,
+  concurrency: 3,
   respectRobots: true,
   // Off until the user explicitly turns it on: it opens a local socket that
   // lets another program drive the browser.

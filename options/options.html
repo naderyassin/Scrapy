@@ -2,12 +2,12 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>Ultimate Web Scraper — Settings</title>
+    <title>Scrapy — Settings</title>
     <link rel="stylesheet" href="options.css" />
   </head>
   <body>
     <main>
-      <h1>🔍 Ultimate Web Scraper</h1>
+      <h1>Scrapy</h1>
       <p class="sub">Settings</p>
 
       <section>
@@ -41,6 +41,10 @@
 
       <section>
         <h2>Crawling</h2>
+        <label class="row">
+          Product scrape concurrency
+          <input type="number" id="concurrency" min="1" max="10" step="1" />
+        </label>
         <label class="row">
           Auto-scroll wait per step (ms)
           <input type="number" id="autoScrollWaitMs" min="200" max="10000" step="100" />
@@ -99,7 +103,7 @@
 
       <footer>
         <button id="save" class="primary">Save</button>
-        <span id="saved" class="saved" hidden>✅ Saved</span>
+        <span id="saved" class="saved" hidden>Saved</span>
       </footer>
     </main>
     <script src="options.js"></script>

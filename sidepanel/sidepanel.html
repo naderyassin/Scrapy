@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Scrapy</title>
+    <link rel="stylesheet" href="../styles/tokens.css" />
+    <link rel="stylesheet" href="../styles/components.css" />
+    <link rel="stylesheet" href="sidepanel.css" />
+  </head>
+  <body>
+    <!-- SVG sprite -->
+    <div id="sprite-host" hidden></div>
+
+    <header class="app-header">
+      <div class="app-header__brand">
+        <div class="app-logo">S</div>
+        <div>
+          <div class="app-header__title">Scrapy</div>
+          <div class="app-header__sub">Data extraction, simplified</div>
+        </div>
+      </div>
+      <button id="settings-btn" class="btn btn--icon btn--ghost" title="Settings">
+        <svg class="icon"><use href="../icons/sprite.svg#icon-settings"/></svg>
+      </button>
+    </header>
+
+    <nav class="seg-nav">
+      <button class="seg-nav__item is-active" data-tab="menu">
+        <svg class="icon icon--sm"><use href="../icons/sprite.svg#icon-list"/></svg>
+        Menu
+      </button>
+      <button class="seg-nav__item" data-tab="data">
+        <svg class="icon icon--sm"><use href="../icons/sprite.svg#icon-data"/></svg>
+        Data
+      </button>
+    </nav>
+
+    <main id="view"></main>
+
+    <script src="tools.js"></script>
+    <script src="screens/menu.js"></script>
+    <script src="screens/tool.js"></script>
+    <script src="screens/running.js"></script>
+    <script src="screens/done.js"></script>
+    <script src="../utils/export.js"></script>
+    <script src="sidepanel.js"></script>
+  </body>
+</html>

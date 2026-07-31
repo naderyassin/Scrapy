@@ -28,6 +28,11 @@ async function scrapeProducts({ options = {}, limit = 0, selectedCategories = []
     ? selectedCategories
     : [{ name: 'All Products', url: tab.url }];
 
+  // When the user picked specific categories, that selection is the source of
+  // truth for organising folders — it's more specific than a page's generic
+  // breadcrumb (e.g. selected "Men Fragrances" vs. breadcrumb "Fragrances").
+  const useTargetName = selectedCategories.length > 0;
+
   for (const catTarget of categoryTargets) {
     if (typeof isScrapeCancelled !== 'undefined' && isScrapeCancelled) break;
     
@@ -52,7 +57,7 @@ async function scrapeProducts({ options = {}, limit = 0, selectedCategories = []
       const listing = await run(tab.id, () => window.__uws.products.scrapeListing());
       if (listing?.products?.length) {
         listing.products.forEach((p) => {
-          if (!p.category || p.category === 'Uncategorized') p.category = catTarget.name;
+          if (useTargetName || !p.category || p.category === 'Uncategorized') p.category = catTarget.name;
         });
         listingCards.push(...listing.products);
       }
@@ -278,9 +283,9 @@ async function fetchDetail(card, settings) {
     tab = await chrome.tabs.create({ url: card.url, active: false });
     await waitForTabLoad(tab.id);
     await inject(tab.id, PRODUCT_SCRIPTS);
-    // Galleries are routinely lazy-loaded; give them a beat to populate.
-    await wait(Math.min(settings.autoScrollWaitMs, 1200));
-    const detail = await run(tab.id, () => window.__uws.products.extractDetail());
+    // Poll in-page until the product renders (client-rendered stores fetch
+    // their data after load), instead of racing a fixed timer.
+    const detail = await run(tab.id, () => window.__uws.products.extractDetailReady());
     if (!detail) throw new Error('Detail page returned nothing');
     return detail;
   } finally {

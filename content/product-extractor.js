@@ -313,6 +313,68 @@
     return el.getAttribute('content') ?? textOf(el) ?? null;
   }
 
+  // ------------------------------------------------------------- categories
+
+  // Nav links that are never a product category, matched on their text.
+  const NON_CATEGORY = /^(skip to( main)? content|menu|home|shop|shop all|all|about( us)?|contact( us)?|blog|news|faq|help|support|login|log ?in|sign ?in|sign ?up|register|account|my account|cart|bag|checkout|wishlist|search|orders?|track order|store locator|stores?|locations?|gift cards?|careers|press)$/i;
+  // URL paths that look like a category/collection listing.
+  const CATEGORY_PATH = /\/(collections?|categor(y|ies)|product-category|departments?|shop|catalog(ue)?|range|c)\//i;
+
+  function detectCategories() {
+    // Explicit category / collection nav
+    const explicit = [...document.querySelectorAll(
+      '[class*="categor"] a[href], [class*="department"] a[href], [class*="collection"] a[href], ' +
+      '[id*="categor"] a[href], [id*="department"] a[href], [id*="collection"] a[href], ' +
+      'nav[class*="sidebar"] a[href], aside a[href], [class*="facet"] a[href], [class*="filter-group"] a[href]'
+    )];
+
+    // Any link whose URL path looks like a category listing (but not a product
+    // detail page nested under it). Class names are unreliable, so this catches
+    // menus the selectors above miss — the common cause of "only 1 category".
+    const byPath = [...document.querySelectorAll('a[href]')].filter((a) => {
+      try {
+        const { pathname } = new URL(a.href);
+        return CATEGORY_PATH.test(pathname) && !/\/products?\//i.test(pathname);
+      } catch { return false; }
+    });
+
+    let candidates = [...explicit, ...byPath];
+
+    // Fallback: largest group of primary-nav links sharing a path prefix.
+    if (candidates.length < 2) {
+      const navLinks = [...document.querySelectorAll('nav a[href], [role="navigation"] a[href]')];
+      const byPrefix = new Map();
+      for (const a of navLinks) {
+        try {
+          const { pathname } = new URL(a.href);
+          const prefix = pathname.split('/').slice(0, 2).join('/');
+          if (prefix.length > 1) {
+            if (!byPrefix.has(prefix)) byPrefix.set(prefix, []);
+            byPrefix.get(prefix).push(a);
+          }
+        } catch { /* skip */ }
+      }
+      const best = [...byPrefix.values()].sort((a, b) => b.length - a.length)[0];
+      if (best?.length >= 2) candidates = best;
+    }
+
+    // No isVisible filter: category menus (mega-menus, sub-category dropdowns
+    // like men/women/unisex) are commonly display:none until hovered. The
+    // class/URL constraints above already exclude non-nav links, and URL-dedup
+    // drops footer duplicates.
+    const seen = new Set();
+    return candidates
+      .map((a) => {
+        const name = textOf(a).replace(/\(\d+\)$/, '').trim();
+        const url = absoluteUrl(a.getAttribute('href'));
+        if (!name || !url || name.length > 80 || NON_CATEGORY.test(name)) return null;
+        if (seen.has(url)) return null;
+        seen.add(url);
+        return { name, url };
+      })
+      .filter(Boolean);
+  }
+
   // ------------------------------------------------------------- entry points
 
   function scrapeListing() {
@@ -325,6 +387,44 @@
       products: cards.map(extractCard).filter((p) => p.name && p.url),
       stats: { found: cards.length },
     };
+  }
+
+  // Marks the listing card for `url` as scraped: a checkmark badge + outline,
+  // like crossing an item off a list. Persists across the whole run so
+  // progress is visible at a glance; clearProductHighlight() wipes it all
+  // once the run finishes.
+  function highlightProductCard(url) {
+    const link = [...document.querySelectorAll('a[href]')]
+      .find((a) => absoluteUrl(a.getAttribute('href')) === url);
+    if (!link) return;
+    const card = link.closest('li, article, [class*="card"], [class*="item"], [class*="product"]') ?? link;
+
+    card.classList.add('uws-scraped-card');
+    card.style.outline = '2px solid #22d3ee';
+    card.style.outlineOffset = '2px';
+
+    if (getComputedStyle(card).position === 'static') card.style.position = 'relative';
+    if (card.querySelector(':scope > .uws-scraped-badge')) return;
+
+    const badge = document.createElement('div');
+    badge.className = 'uws-scraped-badge';
+    Object.assign(badge.style, {
+      position: 'absolute', top: '6px', right: '6px', width: '22px', height: '22px',
+      borderRadius: '50%', background: '#22d3ee', display: 'flex', alignItems: 'center',
+      justifyContent: 'center', zIndex: '2147483647', boxShadow: '0 2px 6px rgba(0,0,0,0.35)',
+      pointerEvents: 'none',
+    });
+    badge.innerHTML = '<svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 10 8 14 16 6"/></svg>';
+    card.appendChild(badge);
+  }
+
+  function clearProductHighlight() {
+    document.querySelectorAll('.uws-scraped-badge').forEach((b) => b.remove());
+    document.querySelectorAll('.uws-scraped-card').forEach((c) => {
+      c.classList.remove('uws-scraped-card');
+      c.style.outline = '';
+      c.style.outlineOffset = '';
+    });
   }
 
   function showScrapedImageEffect(url) {
@@ -391,15 +491,36 @@
     }, 1500);
   }
 
+  // On client-rendered stores (React/Vue) the product data is fetched after
+  // the `load` event, so extracting on a fixed timer races the render and
+  // yields blank name / zero images. Poll until the name is on the page, then
+  // extract. Falls through after timeoutMs so a genuinely empty page still
+  // returns something rather than hanging.
+  async function extractDetailReady({ timeoutMs = 8000, stepMs = 200 } = {}) {
+    const rendered = () => {
+      const name = attrText('[itemprop="name"]') || textOf(document.querySelector('h1'));
+      return !!(name && name.length > 1) && galleryImages(productJsonLd()).length > 0;
+    };
+    const deadline = Date.now() + timeoutMs;
+    while (!rendered() && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, stepMs));
+    }
+    return extractDetail();
+  }
+
   ns.products = {
+    detectCategories,
     scrapeListing,
     findProducts,
     extractCard,
     extractDetail,
+    extractDetailReady,
     galleryImages,
     bestImageUrl,
     rawImageUrl,
     upgrade,
     showScrapedImageEffect,
+    highlightProductCard,
+    clearProductHighlight,
   };
 })();
